@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>WebSocket Test</title>
+</head>
+<body>
+  <h1>WebSocket Test</h1>
+
+  <textarea id="editor" rows="10" cols="60"></textarea>
+  <br />
+  <button id="sendBtn">Send Insert</button>
+
+  <pre id="logs"></pre>
+
+  <script>
+    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIwMGI4ODIxYi1lNWVmLTQ0ZjgtYmRlNC00YjNiYzUyNjQ5ZjkiLCJpYXQiOjE3NzEwMTE1ODIsImV4cCI6MTc3MTAxNTE4Mn0.mD-K5Xm6d5PapZLFppAE5mKFcbwvTuol1a0wJki1JCY";
+    const documentId = "c6c943a3-0121-4ab0-8f4c-785cea9dc437";
+
+    const logs = document.getElementById("logs");
+    const editor = document.getElementById("editor");
+    const sendBtn = document.getElementById("sendBtn");
+
+    let currentVersion = 0;
+
+    const socket = new WebSocket(
+      `ws://localhost:4001/?token=${token}&documentId=${documentId}`
+    );
+
+    socket.onopen = () => {
+      log("Connected to WebSocket");
+    };
+
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      log("Received: " + JSON.stringify(message));
+
+      if (
+        message.type === "snapshot" ||
+        message.type === "operation_applied"
+      ) {
+        editor.value = message.payload.content;
+        currentVersion = message.payload.version;
+      }
+    };
+
+    socket.onclose = (event) => {
+      log("Closed: " + event.code + " " + event.reason);
+    };
+
+    socket.onerror = () => {
+      log("Socket error");
+    };
+
+    sendBtn.onclick = () => {
+      socket.send(JSON.stringify({
+        type: "operation",
+        payload: {
+          baseVersion: currentVersion,
+          operation: {
+            type: "insert",
+            value: Math.random().toString().slice(2, 5),
+            afterId: null
+          }
+        }
+      }));
+
+      log("Sent insert operation");
+    };
+
+    function log(message) {
+      logs.textContent += message + "\n";
+    }
+  </script>
+</body>
+</html>
